@@ -12,10 +12,14 @@ from app.delivery.router import router as delivery_router
 from app.payment.router import router as payment_router
 from app.reviews.router import router as review_router
 from app.admin.router import router as admin_router
+from app.kafka.startup import start_kafka_consumer
 
 from app.middleware.logging_middleware import LoggingMiddleware
 from app.middleware.request_timer import RequestTimerMiddleware
 from app.middleware.exception_handler import global_exception_handler
+from app.notifications.router import router as notification_router
+
+
 
 
 app = FastAPI(
@@ -43,11 +47,15 @@ app.include_router(delivery_router)
 app.include_router(payment_router)
 app.include_router(review_router)
 app.include_router(admin_router)
+app.include_router(notification_router)
+
 
 
 @app.on_event("startup")
 def startup():
     create_tables()
+
+    start_kafka_consumer()
 
 @app.get("/")
 def home():

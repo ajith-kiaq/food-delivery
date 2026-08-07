@@ -1,49 +1,85 @@
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
-from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwt, JWTError
 
-from app.auth.schemas import RefreshTokenRequest
+from app.auth.schemas import (
+    LoginRequest,
+    RefreshTokenRequest
+)
+
 from app.auth.jwt import (
     create_access_token,
     create_refresh_token
 )
-from app.core.config import SECRET_KEY, ALGORITHM
+
+from app.core.config import (
+    SECRET_KEY,
+    ALGORITHM
+)
+
 from app.core.security import verify_password
 from app.users.crud import get_user_by_email
 
 
 def login_user(
     db: Session,
-    form_data: OAuth2PasswordRequestForm
+    login_data: LoginRequest
 ):
     """
-    Authenticate user and return JWT tokens.
+    Authenticate user using email and password.
+    Returns access and refresh tokens.
     """
 
-    user = get_user_by_email(db, form_data.username)
+    print("=" * 50)
+    print("LOGIN ATTEMPT")
+    print("EMAIL ENTERED:", login_data.email)
+    print("PASSWORD ENTERED:", login_data.password)
+
+    # Check if email exists
+    user = get_user_by_email(
+        db,
+        login_data.email
+    )
+
+    print("USER FOUND:", user)
 
     if not user:
+        print("RESULT: USER NOT FOUND")
+
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
         )
 
-    if not verify_password(
-        form_data.password,
+    print("EMAIL IN DATABASE:", user.email)
+    print("HASHED PASSWORD:", user.password)
+
+    # Verify password
+    is_valid = verify_password(
+        login_data.password,
         user.password
-    ):
+    )
+
+    print("PASSWORD VALID:", is_valid)
+
+    if not is_valid:
+        print("RESULT: PASSWORD MISMATCH")
+
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
         )
 
+    print("RESULT: LOGIN SUCCESS")
+
+    # Generate Access Token
     access_token = create_access_token(
         {
             "sub": user.email
         }
     )
 
+    # Generate Refresh Token
     refresh_token = create_refresh_token(
         {
             "sub": user.email
@@ -61,7 +97,7 @@ def refresh_access_token(
     refresh_data: RefreshTokenRequest
 ):
     """
-    Generate a new access token using a refresh token.
+    Generate new Access Token using Refresh Token.
     """
 
     try:
@@ -79,14 +115,20 @@ def refresh_access_token(
 
         email = payload.get("sub")
 
-        new_access_token = create_access_token(
+        if email is None:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid refresh token"
+            )
+
+        access_token = create_access_token(
             {
                 "sub": email
             }
         )
 
         return {
-            "access_token": new_access_token,
+            "access_token": access_token,
             "token_type": "bearer"
         }
 

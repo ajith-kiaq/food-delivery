@@ -1,6 +1,8 @@
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.kafka.producer import send_event
+
 from app.orders.schemas import (
     OrderCreate,
     OrderStatusUpdate
@@ -28,7 +30,6 @@ def place_order(
     email: str,
     order_data: OrderCreate
 ):
-
     user = get_user_by_email(db, email)
 
     if not user:
@@ -37,10 +38,17 @@ def place_order(
             detail="User not found"
         )
 
+    print("========== ORDER DEBUG ==========")
+    print("Logged in User:", user.email)
+    print("Restaurant ID received:", order_data.restaurant_id)
+
     restaurant = get_restaurant_by_id(
         db,
         order_data.restaurant_id
     )
+
+    print("Restaurant object:", restaurant)
+    print("=================================")
 
     if not restaurant:
         raise HTTPException(
@@ -72,7 +80,6 @@ def place_order(
     )
 
     for item in cart_items:
-
         create_order_item(
             db,
             order.id,
@@ -86,6 +93,19 @@ def place_order(
         user.id
     )
 
+    # Publish Kafka Event
+    send_event(
+        "order_created",
+        {
+            "order_id": order.id,
+            "user_id": user.id,
+            "restaurant_id": restaurant.id,
+            "total_amount": order.total_amount
+        }
+    )
+
+    print("Kafka Event Published Successfully")
+
     return order
 
 
@@ -93,7 +113,6 @@ def list_orders(
     db: Session,
     email: str
 ):
-
     user = get_user_by_email(db, email)
 
     if not user:
@@ -112,7 +131,6 @@ def get_order(
     db: Session,
     order_id: int
 ):
-
     order = get_order_by_id(
         db,
         order_id
@@ -132,7 +150,6 @@ def change_order_status(
     order_id: int,
     status_data: OrderStatusUpdate
 ):
-
     order = get_order_by_id(
         db,
         order_id
@@ -156,7 +173,6 @@ def cancel_order(
     db: Session,
     order_id: int
 ):
-
     order = get_order_by_id(
         db,
         order_id
@@ -176,4 +192,3 @@ def cancel_order(
     return {
         "message": "Order cancelled successfully"
     }
-

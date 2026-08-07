@@ -1,14 +1,19 @@
 from fastapi import Depends, HTTPException
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
-
 from app.core.config import SECRET_KEY, ALGORITHM
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+security = HTTPBearer()
 
+def verify_token(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    token = credentials.credentials
 
-def verify_token(token: str = Depends(oauth2_scheme)):
+    print("=" * 50)
     print("TOKEN RECEIVED:", token)
+    print("SECRET_KEY:", SECRET_KEY)
+    print("ALGORITHM:", ALGORITHM)
 
     try:
         payload = jwt.decode(
@@ -30,7 +35,7 @@ def verify_token(token: str = Depends(oauth2_scheme)):
         return email
 
     except JWTError as e:
-        print("JWT ERROR:", e)
+        print("JWT ERROR:", str(e))
         raise HTTPException(
             status_code=401,
             detail="Invalid or expired token"

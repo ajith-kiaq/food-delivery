@@ -1,5 +1,8 @@
+import json
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
+
+from app.redis.connection import redis_client
 
 from app.restaurants.schemas import (
     RestaurantCreate,
@@ -19,16 +22,55 @@ def add_restaurant(
     db: Session,
     restaurant: RestaurantCreate
 ):
-    return create_restaurant(
+    new_restaurant = create_restaurant(
         db,
         restaurant
     )
+
+    # Clear Redis cache
+    redis_client.delete("restaurants")
+
+    return new_restaurant
 
 
 def list_restaurants(
     db: Session
 ):
-    return get_all_restaurants(db)
+    # Check Redis cache
+    cache = redis_client.get("restaurants")
+
+    if cache:
+        print("Loaded Restaurants from Redis")
+        return json.loads(cache)
+
+    # Load from PostgreSQL
+    restaurants = get_all_restaurants(db)
+
+    restaurant_list = []
+
+    for restaurant in restaurants:
+        restaurant_list.append(
+            {
+                "id": restaurant.id,
+                "name": restaurant.name,
+                "description": restaurant.description,
+                "address": restaurant.address,
+                "phone": restaurant.phone,
+                "owner_id": restaurant.owner_id,
+                "status": restaurant.status
+            }
+        )
+
+    # Store in Redis for 60 seconds
+    redis_client.set(
+        "restaurants",
+        json.dumps(restaurant_list),
+        ex=60
+    )
+
+    print("Loaded Restaurants from PostgreSQL")
+
+    return restaurant_list
 
 
 def get_restaurant(
@@ -80,10 +122,15 @@ def edit_restaurant(
     if restaurant_data.status is not None:
         restaurant.status = restaurant_data.status
 
-    return update_restaurant(
+    updated_restaurant = update_restaurant(
         db,
         restaurant
     )
+
+    # Clear Redis cache
+    redis_client.delete("restaurants")
+
+    return updated_restaurant
 
 
 def remove_restaurant(
@@ -105,6 +152,9 @@ def remove_restaurant(
         db,
         restaurant
     )
+
+    # Clear Redis cache
+    redis_client.delete("restaurants")
 
     return {
         "message": "Restaurant deleted successfully"

@@ -16,6 +16,7 @@ from app.menu.service import (
     add_menu,
     list_menu,
     get_menu,
+    search_menu,
     get_restaurant_menu,
     update_menu_by_id,
     delete_menu_by_id
@@ -36,10 +37,7 @@ def create_menu_api(
     db: Session = Depends(get_db),
     email: str = Depends(verify_token)
 ):
-    return add_menu(
-        db,
-        menu
-    )
+    return add_menu(db, menu)
 
 
 @router.get(
@@ -52,18 +50,20 @@ def get_all_menu(
     return list_menu(db)
 
 
+# ---------------- SEARCH MENU ----------------
+
 @router.get(
-    "/{menu_id}",
-    response_model=MenuResponse
+    "/search",
+    response_model=List[MenuResponse]
 )
-def get_menu_api(
-    menu_id: int,
+def search_menu_api(
+    name: str,
     db: Session = Depends(get_db)
 ):
-    return get_menu(
-        db,
-        menu_id
-    )
+    return search_menu(db, name)
+
+
+# ---------------------------------------------
 
 
 @router.get(
@@ -77,6 +77,20 @@ def get_restaurant_menu_api(
     return get_restaurant_menu(
         db,
         restaurant_id
+    )
+
+
+@router.get(
+    "/{menu_id}",
+    response_model=MenuResponse
+)
+def get_menu_api(
+    menu_id: int,
+    db: Session = Depends(get_db)
+):
+    return get_menu(
+        db,
+        menu_id
     )
 
 

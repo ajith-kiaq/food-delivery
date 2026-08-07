@@ -1,5 +1,4 @@
 from sqlalchemy.orm import Session
-
 from app.restaurants.models import Restaurant
 
 
@@ -30,11 +29,25 @@ def get_restaurant_by_id(
     db: Session,
     restaurant_id: int
 ):
-    return (
+    restaurants = db.query(Restaurant).all()
+
+    print("\n========== RESTAURANTS DEBUG ==========")
+    print("Requested Restaurant ID:", restaurant_id)
+    print("Total Restaurants Found:", len(restaurants))
+
+    for r in restaurants:
+        print(f"Restaurant -> ID={r.id}, Name={r.name}")
+
+    restaurant = (
         db.query(Restaurant)
         .filter(Restaurant.id == restaurant_id)
         .first()
     )
+
+    print("Query Result:", restaurant)
+    print("=======================================\n")
+
+    return restaurant
 
 
 def update_restaurant(
@@ -43,7 +56,6 @@ def update_restaurant(
 ):
     db.commit()
     db.refresh(restaurant)
-
     return restaurant
 
 

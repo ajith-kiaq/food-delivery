@@ -33,6 +33,8 @@ def register_user(db: Session, user: UserRegister):
             "message": "Email already registered"
         }
 
+    print(type(user.password))
+    print(user.password)
     hashed_password = hash_password(user.password)
 
     create_user(
@@ -207,10 +209,6 @@ def reset_password(
         "message": "Password reset successfully"
     }
 
-def forgot_password(
-    db: Session,
-    email: str
-):
     """
     Verify whether the user exists.
     """
@@ -226,13 +224,6 @@ def forgot_password(
     return {
         "message": "User verified. You can reset your password."
     }
-
-
-def reset_password(
-    db: Session,
-    email: str,
-    new_password: str
-):
     """
     Reset the user's password.
     """
@@ -252,3 +243,4 @@ def reset_password(
     return {
         "message": "Password reset successfully"
     }
+    

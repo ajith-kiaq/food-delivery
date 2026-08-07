@@ -1,39 +1,33 @@
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.menu.schemas import (
-    MenuCreate,
-    MenuUpdate
-)
-
-from app.menu.crud import (
-    create_menu,
-    get_all_menu,
-    get_menu_by_id,
-    get_menu_by_restaurant,
-    update_menu,
-    delete_menu
-)
+from app.menu.models import Menu
+from app.menu.schemas import MenuCreate, MenuUpdate
 
 
-def add_menu(
-    db: Session,
-    menu_data: MenuCreate
-):
-    return create_menu(db, menu_data)
+def add_menu(db: Session, menu: MenuCreate):
+    new_menu = Menu(
+        restaurant_id=menu.restaurant_id,
+        name=menu.name,
+        description=menu.description,
+        price=menu.price,
+        category=menu.category,
+        is_available=menu.is_available
+    )
+
+    db.add(new_menu)
+    db.commit()
+    db.refresh(new_menu)
+
+    return new_menu
 
 
-def list_menu(
-    db: Session
-):
-    return get_all_menu(db)
+def list_menu(db: Session):
+    return db.query(Menu).all()
 
 
-def get_menu(
-    db: Session,
-    menu_id: int
-):
-    menu = get_menu_by_id(db, menu_id)
+def get_menu(db: Session, menu_id: int):
+    menu = db.query(Menu).filter(Menu.id == menu_id).first()
 
     if not menu:
         raise HTTPException(
@@ -44,13 +38,19 @@ def get_menu(
     return menu
 
 
-def get_restaurant_menu(
-    db: Session,
-    restaurant_id: int
-):
-    return get_menu_by_restaurant(
-        db,
-        restaurant_id
+def search_menu(db: Session, name: str):
+    return (
+        db.query(Menu)
+        .filter(Menu.name.ilike(f"%{name}%"))
+        .all()
+    )
+
+
+def get_restaurant_menu(db: Session, restaurant_id: int):
+    return (
+        db.query(Menu)
+        .filter(Menu.restaurant_id == restaurant_id)
+        .all()
     )
 
 
@@ -59,10 +59,7 @@ def update_menu_by_id(
     menu_id: int,
     menu_data: MenuUpdate
 ):
-    menu = get_menu_by_id(
-        db,
-        menu_id
-    )
+    menu = db.query(Menu).filter(Menu.id == menu_id).first()
 
     if not menu:
         raise HTTPException(
@@ -70,38 +67,20 @@ def update_menu_by_id(
             detail="Menu item not found"
         )
 
-    if menu_data.name is not None:
-        menu.name = menu_data.name
+    for key, value in menu_data.model_dump(exclude_unset=True).items():
+        setattr(menu, key, value)
 
-    if menu_data.description is not None:
-        menu.description = menu_data.description
+    db.commit()
+    db.refresh(menu)
 
-    if menu_data.price is not None:
-        menu.price = menu_data.price
-
-    if menu_data.category is not None:
-        menu.category = menu_data.category
-
-    if menu_data.image_url is not None:
-        menu.image_url = menu_data.image_url
-
-    if menu_data.status is not None:
-        menu.status = menu_data.status
-
-    return update_menu(
-        db,
-        menu
-    )
+    return menu
 
 
 def delete_menu_by_id(
     db: Session,
     menu_id: int
 ):
-    menu = get_menu_by_id(
-        db,
-        menu_id
-    )
+    menu = db.query(Menu).filter(Menu.id == menu_id).first()
 
     if not menu:
         raise HTTPException(
@@ -109,11 +88,10 @@ def delete_menu_by_id(
             detail="Menu item not found"
         )
 
-    delete_menu(
-        db,
-        menu
-    )
+    db.delete(menu)
+    db.commit()
 
     return {
-        "message": "Menu item deleted successfully"
+        "success": True,
+        "message": "Menu deleted successfully"
     }
